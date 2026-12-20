@@ -1,9 +1,8 @@
 # firstplayer.fun API
 
-Backend for [firstplayer.fun](https://firstplayer.fun): innlogging og
-favoritter. Spec og beslutninger ligger i `firstplayer.fun-docs`
-(`docs/specs/favorites-and-sign-in.md`, `docs/adr/`). Kjører som tjenesten
-`api` i Docker Compose i `firstplayer.fun-infra`, bak Caddy, på
+Backend for nettsiden [firstplayer.fun](https://firstplayer.fun). Specer og
+beslutninger ligger i `firstplayer.fun-docs`. Kjører som tjenesten `api` i
+Docker Compose i `firstplayer.fun-infra`, bak Caddy, på
 `api.firstplayer.fun`.
 
 - **Node 26** (se `.nvmrc`). Node kjører TypeScript direkte, så det er ingen
