@@ -42,6 +42,13 @@ API-et må derfor bare være nåbart via Caddy (ingen publisert port).
 
 ## Docker
 
+GitHub Actions (`.github/workflows/build.yml`) tester og bygger imaget på
+hver push, og publiserer det til `ghcr.io/kvalle/firstplayer.fun-api` med
+taggene `sha-<kort hash>` og branch-navnet (`main`, `feature-…`). Pakken er
+offentlig, så serveren henter uten token. Ingen hemmeligheter i imaget:
+de settes som miljøvariabler på serveren.
+
+Lokalt:
 ```sh
 docker build -t firstplayer-api .
 docker run --rm -p 3000:3000 --read-only --tmpfs /tmp --cap-drop ALL \
