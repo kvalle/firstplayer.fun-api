@@ -3,7 +3,12 @@ export type Config = {
   databasePath: string;
   allowedOrigins: string[];
   rateLimitPerMinute: number;
+  email: EmailConfig;
 };
+
+export type EmailConfig =
+  | { provider: "fake" }
+  | { provider: "scaleway"; from: string; secretKey: string; projectId: string };
 
 const DEFAULT_ORIGINS = ["https://firstplayer.fun", "https://test.firstplayer.fun"];
 
@@ -15,7 +20,28 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ? env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
       : DEFAULT_ORIGINS,
     rateLimitPerMinute: positiveInt(env.RATE_LIMIT_PER_MINUTE, 120, "RATE_LIMIT_PER_MINUTE"),
+    email: emailConfig(env),
   };
+}
+
+function emailConfig(env: NodeJS.ProcessEnv): EmailConfig {
+  const provider = env.EMAIL_PROVIDER || "fake";
+  if (provider === "fake") return { provider };
+  if (provider === "scaleway") {
+    return {
+      provider,
+      from: required(env, "EMAIL_FROM"),
+      secretKey: required(env, "SCALEWAY_SECRET_KEY"),
+      projectId: required(env, "SCALEWAY_PROJECT_ID"),
+    };
+  }
+  throw new Error(`EMAIL_PROVIDER must be "fake" or "scaleway", got "${provider}"`);
+}
+
+function required(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name];
+  if (!value) throw new Error(`${name} is required`);
+  return value;
 }
 
 function positiveInt(value: string | undefined, fallback: number, name: string): number {
