@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { DatabaseSync } from "node:sqlite";
+import type { Auth } from "./auth.ts";
 import { isDatabaseReachable } from "./db.ts";
 import { rateLimitPerIp, type RateLimitOptions } from "./rate-limit.ts";
 import { requestLog, type Log } from "./request-log.ts";
@@ -10,9 +11,10 @@ export type AppDeps = {
   allowedOrigins: string[];
   rateLimit: RateLimitOptions;
   log: Log;
+  auth: Auth;
 };
 
-export function createApp({ db, allowedOrigins, rateLimit, log }: AppDeps) {
+export function createApp({ db, allowedOrigins, rateLimit, log, auth }: AppDeps) {
   const app = new Hono();
 
   app.use(requestLog(log));
@@ -35,6 +37,9 @@ export function createApp({ db, allowedOrigins, rateLimit, log }: AppDeps) {
     }
     return c.json({ status: "ok" });
   });
+
+  // Sign-in, session and sign-out (Better Auth).
+  app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 

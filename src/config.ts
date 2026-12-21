@@ -4,6 +4,16 @@ export type Config = {
   allowedOrigins: string[];
   rateLimitPerMinute: number;
   email: EmailConfig;
+  auth: AuthConfig;
+};
+
+export type AuthConfig = {
+  /** Public URL of the API. Sign-in Links point here. */
+  baseUrl: string;
+  /** Signs session cookies. At least 32 characters. */
+  secret: string;
+  /** Session cookie domain, e.g. "firstplayer.fun". Unset means host-only (local). */
+  cookieDomain: string | undefined;
 };
 
 export type EmailConfig =
@@ -21,6 +31,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       : DEFAULT_ORIGINS,
     rateLimitPerMinute: positiveInt(env.RATE_LIMIT_PER_MINUTE, 120, "RATE_LIMIT_PER_MINUTE"),
     email: emailConfig(env),
+    auth: authConfig(env),
+  };
+}
+
+const DEV_SECRET = "dev-only-secret-not-for-production-use";
+
+function authConfig(env: NodeJS.ProcessEnv): AuthConfig {
+  const baseUrl = env.API_BASE_URL || "https://api.firstplayer.fun";
+  const secure = baseUrl.startsWith("https://");
+  // A real secret is required whenever we run on https, so production can't
+  // start with the dev secret by mistake.
+  const secret = env.AUTH_SECRET || (secure ? required(env, "AUTH_SECRET") : DEV_SECRET);
+  if (secret.length < 32) throw new Error("AUTH_SECRET must be at least 32 characters");
+  return {
+    baseUrl,
+    secret,
+    cookieDomain: env.COOKIE_DOMAIN || (secure ? "firstplayer.fun" : undefined),
   };
 }
 
