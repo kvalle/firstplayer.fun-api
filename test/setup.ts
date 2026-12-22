@@ -16,7 +16,6 @@ export async function setup(overrides: Partial<AppDeps> = {}) {
     config: {
       baseUrl: "https://api.firstplayer.fun",
       secret: "test-secret-that-is-at-least-32-chars",
-      cookieDomain: "firstplayer.fun",
     },
     allowedOrigins: ORIGINS,
     mailer,

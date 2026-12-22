@@ -12,7 +12,7 @@ describe("loadConfig", () => {
       allowedOrigins: ["https://firstplayer.fun", "https://test.firstplayer.fun"],
       rateLimitPerMinute: 120,
       email: { provider: "fake" },
-      auth: { baseUrl: "https://api.firstplayer.fun", secret: SECRET, cookieDomain: "firstplayer.fun" },
+      auth: { baseUrl: "https://api.firstplayer.fun", secret: SECRET },
     });
   });
 
@@ -52,10 +52,9 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ AUTH_SECRET: "short" })).toThrow(/32/);
   });
 
-  it("uses a dev secret and a host-only cookie on plain http", () => {
+  it("uses a dev secret on plain http", () => {
     const config = loadConfig({ API_BASE_URL: "http://localhost:3000" });
     expect(config.auth.baseUrl).toBe("http://localhost:3000");
     expect(config.auth.secret.length).toBeGreaterThanOrEqual(32);
-    expect(config.auth.cookieDomain).toBeUndefined();
   });
 });

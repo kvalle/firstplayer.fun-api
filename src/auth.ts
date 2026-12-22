@@ -38,10 +38,10 @@ export function createAuth({ db, config, allowedOrigins, mailer, log }: AuthDeps
     },
     advanced: {
       useSecureCookies: config.baseUrl.startsWith("https://"),
+      // Host-only on the API's own host. firstplayer.fun and
+      // api.firstplayer.fun are same-site, so the website's credentialed
+      // requests still carry it, and it never reaches other subdomains.
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
-      crossSubDomainCookies: config.cookieDomain
-        ? { enabled: true, domain: config.cookieDomain }
-        : undefined,
       ipAddress: { disableIpTracking: true },
       // Explicit, because Better Auth turns these off when NODE_ENV=test,
       // and the tests should run what production runs.
@@ -49,6 +49,13 @@ export function createAuth({ db, config, allowedOrigins, mailer, log }: AuthDeps
       disableCSRFCheck: false,
     },
     databaseHooks: {
+      // A User stores only id, email and created at (ADR 0001). Better Auth
+      // requires name and image, so they are always empty, whatever is sent.
+      user: {
+        create: {
+          before: async (user) => ({ data: { ...user, name: "", image: null } }),
+        },
+      },
       // Store no IP address or user agent with the session.
       session: {
         create: {

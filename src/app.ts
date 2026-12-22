@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import type { DatabaseSync } from "node:sqlite";
 import type { Auth } from "./auth.ts";
@@ -38,9 +38,14 @@ export function createApp({ db, allowedOrigins, rateLimit, log, auth }: AppDeps)
     return c.json({ status: "ok" });
   });
 
-  // Sign-in, session and sign-out (Better Auth).
-  app.get("/api/auth/get-session", async (c) => withoutSessionSecrets(await auth.handler(c.req.raw)));
-  app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+  // Sign-in, session and sign-out (Better Auth). Only the routes we use are
+  // passed on. Better Auth has many more (update-user, list-sessions, ...)
+  // that would let Users store data we don't want or read session tokens.
+  const toAuth = (c: Context) => auth.handler(c.req.raw);
+  app.post("/api/auth/sign-in/magic-link", toAuth);
+  app.get("/api/auth/magic-link/verify", toAuth);
+  app.get("/api/auth/get-session", async (c) => withoutSessionSecrets(await toAuth(c)));
+  app.post("/api/auth/sign-out", toAuth);
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 

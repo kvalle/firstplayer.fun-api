@@ -12,8 +12,6 @@ export type AuthConfig = {
   baseUrl: string;
   /** Signs session cookies. At least 32 characters. */
   secret: string;
-  /** Session cookie domain, e.g. "firstplayer.fun". Unset means host-only (local). */
-  cookieDomain: string | undefined;
 };
 
 export type EmailConfig =
@@ -47,7 +45,6 @@ function authConfig(env: NodeJS.ProcessEnv): AuthConfig {
   return {
     baseUrl,
     secret,
-    cookieDomain: env.COOKIE_DOMAIN || (secure ? "firstplayer.fun" : undefined),
   };
 }
 

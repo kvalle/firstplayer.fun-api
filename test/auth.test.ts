@@ -109,7 +109,7 @@ describe("opening a Sign-in Link", () => {
     expect(db.prepare("SELECT count(*) AS n FROM user").get()).toEqual({ n: 1 });
   });
 
-  it("sets an HttpOnly, Secure, SameSite=Lax cookie for .firstplayer.fun that lasts a year", async () => {
+  it("sets an HttpOnly, Secure, SameSite=Lax, host-only cookie that lasts a year", async () => {
     const { app, mailer } = await setup();
     await askForLink(app, "anna@example.com");
     const cookie = sessionCookie(await open(app, lastLink(mailer)));
@@ -118,7 +118,7 @@ describe("opening a Sign-in Link", () => {
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/Secure/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
-    expect(cookie).toMatch(/Domain=\.?firstplayer\.fun/i);
+    expect(cookie).not.toMatch(/Domain=/i);
     const maxAge = Number(cookie!.match(/Max-Age=(\d+)/i)?.[1]);
     expect(maxAge).toBe(365 * 24 * 60 * 60);
   });
@@ -177,6 +177,16 @@ describe("opening a Sign-in Link", () => {
 });
 
 describe("what is stored", () => {
+  it("ignores a name sent when asking for a link", async () => {
+    const { app, db, mailer } = await setup();
+    await app.request("/api/auth/sign-in/magic-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: ORIGIN },
+      body: JSON.stringify({ email: "anna@example.com", name: "<script>EVIL", callbackURL: `${ORIGIN}/` }),
+    });
+    await open(app, lastLink(mailer));
+    expect(db.prepare("SELECT name, image FROM user").get()).toEqual({ name: "", image: null });
+  });
   it("keeps no name, image, IP address or user agent", async () => {
     const { app, db, mailer } = await setup();
     await askForLink(app, "anna@example.com");
@@ -245,6 +255,31 @@ describe("sessions", () => {
     expect(res.status).toBe(200);
     expect(db.prepare("SELECT count(*) AS n FROM session").get()).toEqual({ n: 0 });
     expect(await (await getSession(app, cookie)).json()).toBeNull();
+  });
+});
+
+describe("Better Auth routes we don't use", () => {
+  it.each([
+    ["POST", "/api/auth/update-user"],
+    ["GET", "/api/auth/list-sessions"],
+    ["POST", "/api/auth/revoke-sessions"],
+    ["POST", "/api/auth/delete-user"],
+    ["POST", "/api/auth/sign-in/email"],
+    ["POST", "/api/auth/sign-up/email"],
+    ["GET", "/api/auth/ok"],
+    ["GET", "/api/auth/get-session/"],
+    ["GET", "/api/auth/GET-SESSION"],
+    ["POST", "/api/auth/get-session"],
+  ])("%s %s answers 404", async (method, path) => {
+    const { app, db, mailer } = await setup();
+    const cookie = await signIn(app, mailer);
+    const res = await app.request(path, {
+      method,
+      headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" },
+      body: method === "POST" ? JSON.stringify({ name: "x".repeat(5000) }) : undefined,
+    });
+    expect(res.status).toBe(404);
+    expect(db.prepare("SELECT name FROM user").get()).toEqual({ name: "" });
   });
 });
 

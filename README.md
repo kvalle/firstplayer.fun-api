@@ -34,7 +34,6 @@ npm run dev    # http://localhost:3000/health
 | `SCALEWAY_SECRET_KEY`, `SCALEWAY_PROJECT_ID` | | Kreves for `scaleway`. Nøkkelen kan bare sende (region fr-par). |
 | `API_BASE_URL` | `https://api.firstplayer.fun` | Innloggingslenkene peker hit. Sett `http://localhost:3000` lokalt. |
 | `AUTH_SECRET` | | Signerer sesjonscookies, minst 32 tegn. Kreves på https; lokalt (http) brukes en dev-verdi. |
-| `COOKIE_DOMAIN` | `firstplayer.fun` på https, ellers ingen | Sesjonscookien deles mellom subdomenene. |
 
 ## Innlogging
 
@@ -52,10 +51,15 @@ Better Auth med magic-link-pluginen (`src/auth.ts`), under `/api/auth`:
 Lenken virker én gang og i 15 minutter, og en ny lenke gjør de gamle
 ugyldige. Bare en hash av tokenet lagres. Sesjonen varer ett år og
 forlenges (maks én gang i døgnet) mens brukeren er aktiv. Cookien er
-`HttpOnly`, `Secure`, `SameSite=Lax` og satt på `.firstplayer.fun`.
+`HttpOnly`, `Secure`, `SameSite=Lax` og host-only på `api.firstplayer.fun`.
+Nettsiden og API-et er same-site, så cookien sendes likevel med
+`credentials: "include"`, men aldri til andre subdomener.
+
+Bare de fire rutene over slippes gjennom til Better Auth. Alt annet under
+`/api/auth` gir 404.
 
 Tabellene (`user`, `session`, `account`, `verification`) lages/oppdateres
-ved oppstart. `user` har også `name` (alltid tom), `image` (alltid null),
+ved oppstart. `user` har også `name` (alltid tom, uansett hva klienten sender), `image` (alltid null),
 `emailVerified` og `updatedAt`, fordi Better Auth krever dem. Vi lagrer ikke
 IP-adresse eller user agent på sesjonen.
 
