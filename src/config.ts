@@ -1,8 +1,11 @@
+import type { SignInLimitsOptions } from "./sign-in-limits.ts";
+
 export type Config = {
   port: number;
   databasePath: string;
   allowedOrigins: string[];
   rateLimitPerMinute: number;
+  signInLimits: SignInLimitsOptions;
   email: EmailConfig;
   auth: AuthConfig;
 };
@@ -28,6 +31,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ? env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
       : DEFAULT_ORIGINS,
     rateLimitPerMinute: positiveInt(env.RATE_LIMIT_PER_MINUTE, 120, "RATE_LIMIT_PER_MINUTE"),
+    // Well below Scaleway's quota of 10 000 emails a month.
+    signInLimits: {
+      perEmailPerHour: positiveInt(env.SIGN_IN_LIMIT_PER_EMAIL_PER_HOUR, 3, "SIGN_IN_LIMIT_PER_EMAIL_PER_HOUR"),
+      perIpPerHour: positiveInt(env.SIGN_IN_LIMIT_PER_IP_PER_HOUR, 10, "SIGN_IN_LIMIT_PER_IP_PER_HOUR"),
+      globalPerHour: positiveInt(env.SIGN_IN_LIMIT_PER_HOUR, 100, "SIGN_IN_LIMIT_PER_HOUR"),
+      globalPerDay: positiveInt(env.SIGN_IN_LIMIT_PER_DAY, 250, "SIGN_IN_LIMIT_PER_DAY"),
+    },
     email: emailConfig(env),
     auth: authConfig(env),
   };

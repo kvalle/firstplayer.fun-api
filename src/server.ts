@@ -26,6 +26,7 @@ const app = createApp({
   db,
   allowedOrigins: config.allowedOrigins,
   rateLimit: { limit: config.rateLimitPerMinute, windowMs: 60_000 },
+  signInLimits: config.signInLimits,
   log: jsonLog,
   auth,
 });
