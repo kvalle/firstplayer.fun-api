@@ -15,7 +15,7 @@ const mailer = createMailer(config.email, jsonLog);
 
 await mailer.send({
   to,
-  subject: "Test fra firstplayer.fun",
-  text: "Dette er en test av e-postutsending fra firstplayer.fun.",
+  subject: "Test from firstplayer.fun",
+  text: "This is a test of email sending from firstplayer.fun.",
 });
 jsonLog({ msg: "test email sent", provider: config.email.provider });

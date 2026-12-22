@@ -39,6 +39,7 @@ export function createApp({ db, allowedOrigins, rateLimit, log, auth }: AppDeps)
   });
 
   // Sign-in, session and sign-out (Better Auth).
+  app.get("/api/auth/get-session", async (c) => withoutSessionSecrets(await auth.handler(c.req.raw)));
   app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
@@ -50,4 +51,22 @@ export function createApp({ db, allowedOrigins, rateLimit, log, auth }: AppDeps)
   });
 
   return app;
+}
+
+/**
+ * get-session returns the session token in the JSON body. The cookie is
+ * HttpOnly so scripts can't read the token, and the body must not hand it
+ * out either (an XSS on the website could otherwise steal the session).
+ */
+async function withoutSessionSecrets(res: Response): Promise<Response> {
+  if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return res;
+  const body = (await res.json()) as { session?: Record<string, unknown> } | null;
+  if (body?.session) {
+    delete body.session.token;
+    delete body.session.ipAddress;
+    delete body.session.userAgent;
+  }
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  return new Response(JSON.stringify(body), { status: res.status, headers });
 }

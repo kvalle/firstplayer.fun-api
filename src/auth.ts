@@ -103,14 +103,14 @@ function hashToken(token: string): string {
 function signInEmail(to: string, url: string) {
   return {
     to,
-    subject: "Logg inn på firstplayer.fun",
+    subject: "Sign in to firstplayer.fun",
     text: [
-      "Trykk på lenken for å logge inn på firstplayer.fun:",
+      "Open this link to sign in to firstplayer.fun:",
       "",
       url,
       "",
-      "Lenken virker én gang og går ut om 15 minutter.",
-      "Har du ikke bedt om denne e-posten, kan du se bort fra den.",
+      "The link works once and expires in 15 minutes.",
+      "If you didn't ask for this email, you can ignore it.",
     ].join("\n"),
   };
 }

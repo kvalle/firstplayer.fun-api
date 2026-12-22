@@ -57,6 +57,8 @@ describe("asking for a Sign-in Link", () => {
     expect(res.status).toBe(200);
     expect(mailer.sent).toHaveLength(1);
     expect(mailer.sent[0]!.to).toBe("anna@example.com");
+    expect(mailer.sent[0]!.subject).toBe("Sign in to firstplayer.fun");
+    expect(mailer.sent[0]!.text).toContain("expires in 15 minutes");
     const link = lastLink(mailer);
     expect(link.origin).toBe("https://api.firstplayer.fun");
     expect(link.pathname).toBe("/api/auth/magic-link/verify");
@@ -203,6 +205,20 @@ describe("sessions", () => {
     const res = await getSession(app, cookie);
     const body = (await res.json()) as { user: { email: string } };
     expect(body.user.email).toBe("anna@example.com");
+  });
+
+  it("never hand the session token to scripts", async () => {
+    const { app, mailer } = await setup();
+    const cookie = await signIn(app, mailer);
+    const token = decodeURIComponent(cookie.match(/session_token=([^.;]+)/)![1]!);
+    const res = await getSession(app, cookie);
+    const body = (await res.json()) as { session: Record<string, unknown> };
+
+    expect(body.session.expiresAt).toBeTruthy();
+    expect(body.session).not.toHaveProperty("token");
+    expect(body.session).not.toHaveProperty("ipAddress");
+    expect(body.session).not.toHaveProperty("userAgent");
+    expect(JSON.stringify(body)).not.toContain(token);
   });
 
   it("are extended while the User keeps using the site", async () => {
