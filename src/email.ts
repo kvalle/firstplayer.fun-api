@@ -81,3 +81,48 @@ export function createScalewayMailer({
     },
   };
 }
+
+const SENDS_KEPT = 10;
+const SEND_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const FAILURES_ALERT = 2;
+
+/**
+ * The results of the last sends, for the `email-sending` health check. In
+ * memory only, so it resets on restart (accepted). Holds no recipients.
+ */
+export class SendLog {
+  private readonly sends: { t: number; ok: boolean }[] = [];
+  private readonly now: () => number;
+
+  constructor(now: () => number = Date.now) {
+    this.now = now;
+  }
+
+  record(ok: boolean): void {
+    this.sends.push({ t: this.now(), ok });
+    if (this.sends.length > SENDS_KEPT) this.sends.shift();
+  }
+
+  /** True when 2 or more of the last 10 sends failed, counting only the last 24 hours. */
+  isFailing(): boolean {
+    const t = this.now();
+    const failures = this.sends.filter((s) => !s.ok && t - s.t < SEND_MAX_AGE_MS).length;
+    return failures >= FAILURES_ALERT;
+  }
+}
+
+/** Wraps a mailer so each send is recorded in the log. Failures are passed on. */
+export function recordSends<M extends Mailer>(mailer: M, log: SendLog): M {
+  return {
+    ...mailer,
+    async send(message) {
+      try {
+        await mailer.send(message);
+      } catch (err) {
+        log.record(false);
+        throw err;
+      }
+      log.record(true);
+    },
+  };
+}

@@ -62,6 +62,22 @@ export function limitSignInLinks(db: DatabaseSync, options: SignInLimitsOptions)
   };
 }
 
+const CAP_ALERT_SHARE = 0.8;
+
+/**
+ * True when the cap per hour or per day for everyone is at 80 % or more, so
+ * sign-in is about to stop. Only reads, never counts.
+ */
+export function isSignInCapNearlyUsed(db: DatabaseSync, options: SignInLimitsOptions): boolean {
+  const t = (options.now ?? Date.now)();
+  createCapTable(db);
+  const caps = [
+    new StoredCap(db, "hour", options.globalPerHour, HOUR),
+    new StoredCap(db, "day", options.globalPerDay, DAY),
+  ];
+  return caps.some((cap) => cap.share(t) >= CAP_ALERT_SHARE);
+}
+
 function createCapTable(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS sign_in_link_cap (
     name TEXT PRIMARY KEY,
@@ -86,6 +102,13 @@ class StoredCap implements WindowCounter {
 
   retryAfter(_key: string, t: number): number {
     return secondsLeft(this.window(), this.limit, this.windowMs, t);
+  }
+
+  /** How full the cap is, from 0 to 1. A window that is over counts as 0. */
+  share(t: number): number {
+    const w = this.window();
+    if (!w || t - w.start >= this.windowMs) return 0;
+    return w.count / this.limit;
   }
 
   count(_key: string, t: number): void {

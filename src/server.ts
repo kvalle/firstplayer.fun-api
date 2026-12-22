@@ -5,7 +5,7 @@ import { createApp } from "./app.ts";
 import { createAuth, migrateAuth } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db.ts";
-import { createMailer } from "./email.ts";
+import { createMailer, recordSends, SendLog } from "./email.ts";
 import { jsonLog } from "./request-log.ts";
 
 const config = loadConfig();
@@ -13,11 +13,12 @@ const config = loadConfig();
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const db = openDatabase(config.databasePath);
 
+const sendLog = new SendLog();
 const auth = createAuth({
   db,
   config: config.auth,
   allowedOrigins: config.allowedOrigins,
-  mailer: createMailer(config.email, jsonLog),
+  mailer: recordSends(createMailer(config.email, jsonLog), sendLog),
   log: jsonLog,
 });
 await migrateAuth(auth);
@@ -29,6 +30,7 @@ const app = createApp({
   signInLimits: config.signInLimits,
   log: jsonLog,
   auth,
+  sendLog,
 });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

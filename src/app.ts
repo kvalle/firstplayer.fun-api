@@ -5,7 +5,9 @@ import type { Auth } from "./auth.ts";
 import { isDatabaseReachable } from "./db.ts";
 import { rateLimitPerIp, type RateLimitOptions } from "./rate-limit.ts";
 import { requestLog, type Log } from "./request-log.ts";
-import { limitSignInLinks, type SignInLimitsOptions } from "./sign-in-limits.ts";
+import type { SendLog } from "./email.ts";
+import { serviceHealth } from "./service-health.ts";
+import { isSignInCapNearlyUsed, limitSignInLinks, type SignInLimitsOptions } from "./sign-in-limits.ts";
 
 export type AppDeps = {
   db: DatabaseSync;
@@ -14,9 +16,11 @@ export type AppDeps = {
   signInLimits: SignInLimitsOptions;
   log: Log;
   auth: Auth;
+  /** Results of email sends, for the `email-sending` check. */
+  sendLog: SendLog;
 };
 
-export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, auth }: AppDeps) {
+export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, auth, sendLog }: AppDeps) {
   const app = new Hono();
 
   app.use(requestLog(log));
@@ -39,6 +43,15 @@ export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, au
     }
     return c.json({ status: "ok" });
   });
+
+  // Problems inside the service while it is up. One endpoint for all checks,
+  // so Better Stack needs only one monitor for it.
+  app.get("/health/service", (c) =>
+    serviceHealth(c, [
+      { name: "sign-in-caps", passes: () => !isSignInCapNearlyUsed(db, signInLimits) },
+      { name: "email-sending", passes: () => !sendLog.isFailing() },
+    ]),
+  );
 
   // Sign-in, session and sign-out (Better Auth). Only the routes we use are
   // passed on. Better Auth has many more (update-user, list-sessions, ...)
