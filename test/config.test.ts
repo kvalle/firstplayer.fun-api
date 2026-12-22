@@ -11,6 +11,7 @@ describe("loadConfig", () => {
       databasePath: "./data/api.sqlite",
       allowedOrigins: ["https://firstplayer.fun", "https://test.firstplayer.fun"],
       rateLimitPerMinute: 120,
+      signInLimits: { perEmailPerHour: 3, perIpPerHour: 10, globalPerHour: 100, globalPerDay: 250 },
       email: { provider: "fake" },
       auth: { baseUrl: "https://api.firstplayer.fun", secret: SECRET },
     });
@@ -19,6 +20,18 @@ describe("loadConfig", () => {
   it("reads a comma-separated origin list", () => {
     const config = loadConfig({ ...base, ALLOWED_ORIGINS: "http://localhost:5173, https://firstplayer.fun" });
     expect(config.allowedOrigins).toEqual(["http://localhost:5173", "https://firstplayer.fun"]);
+  });
+
+  it("reads the Sign-in Link limits", () => {
+    const config = loadConfig({
+      ...base,
+      SIGN_IN_LIMIT_PER_EMAIL_PER_HOUR: "1",
+      SIGN_IN_LIMIT_PER_IP_PER_HOUR: "2",
+      SIGN_IN_LIMIT_PER_HOUR: "3",
+      SIGN_IN_LIMIT_PER_DAY: "4",
+    });
+    expect(config.signInLimits).toEqual({ perEmailPerHour: 1, perIpPerHour: 2, globalPerHour: 3, globalPerDay: 4 });
+    expect(() => loadConfig({ ...base, SIGN_IN_LIMIT_PER_DAY: "0" })).toThrow(/SIGN_IN_LIMIT_PER_DAY/);
   });
 
   it("rejects invalid numbers", () => {

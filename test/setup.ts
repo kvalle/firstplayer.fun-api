@@ -9,7 +9,7 @@ export const ORIGINS = ["https://firstplayer.fun", "https://test.firstplayer.fun
 export async function setup(overrides: Partial<AppDeps> = {}) {
   const lines: Record<string, unknown>[] = [];
   const log = (line: Record<string, unknown>) => lines.push(line);
-  const db = new DatabaseSync(":memory:");
+  const db = overrides.db ?? new DatabaseSync(":memory:");
   const mailer = createFakeMailer(log);
   const auth = createAuth({
     db,
@@ -26,6 +26,7 @@ export async function setup(overrides: Partial<AppDeps> = {}) {
     db,
     allowedOrigins: ORIGINS,
     rateLimit: { limit: 1000, windowMs: 60_000 },
+    signInLimits: { perEmailPerHour: 1000, perIpPerHour: 1000, globalPerHour: 1000, globalPerDay: 1000 },
     log,
     auth,
     ...overrides,
