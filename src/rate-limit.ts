@@ -8,13 +8,26 @@ export type RateLimitOptions = {
   now?: () => number;
 };
 
-type Window = { start: number; count: number };
+export type Window = { start: number; count: number };
+
+/** Counts requests per key in fixed windows. */
+export interface WindowCounter {
+  /** Seconds until `key` may be counted again, or 0 if it is under the limit. */
+  retryAfter(key: string, t: number): number;
+  count(key: string, t: number): void;
+}
+
+/** Seconds left of a full window, or 0 if the window has room or is over. */
+export function secondsLeft(w: Window | undefined, limit: number, windowMs: number, t: number): number {
+  if (!w || t - w.start >= windowMs || w.count < limit) return 0;
+  return Math.max(1, Math.ceil((w.start + windowMs - t) / 1000));
+}
 
 /**
  * Fixed-window counters per key, kept in memory only (ADR 0002). Counters
  * reset when the process restarts, which is accepted.
  */
-export class FixedWindowCounter {
+export class FixedWindowCounter implements WindowCounter {
   private readonly windows = new Map<string, Window>();
   private readonly limit: number;
   private readonly windowMs: number;
@@ -25,11 +38,8 @@ export class FixedWindowCounter {
     this.windowMs = windowMs;
   }
 
-  /** Seconds until `key` may be counted again, or 0 if it is under the limit. */
   retryAfter(key: string, t: number): number {
-    const w = this.current(key, t);
-    if (!w || w.count < this.limit) return 0;
-    return Math.max(1, Math.ceil((w.start + this.windowMs - t) / 1000));
+    return secondsLeft(this.windows.get(key), this.limit, this.windowMs, t);
   }
 
   count(key: string, t: number): void {

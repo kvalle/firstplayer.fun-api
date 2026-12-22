@@ -1,6 +1,13 @@
 import type { MiddlewareHandler } from "hono";
+import type { DatabaseSync } from "node:sqlite";
 import { clientIp } from "./client-ip.ts";
-import { FixedWindowCounter, tooManyRequests } from "./rate-limit.ts";
+import {
+  FixedWindowCounter,
+  secondsLeft,
+  tooManyRequests,
+  type Window,
+  type WindowCounter,
+} from "./rate-limit.ts";
 
 export type SignInLimitsOptions = {
   perEmailPerHour: number;
@@ -12,23 +19,27 @@ export type SignInLimitsOptions = {
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const GLOBAL = "all";
 
 /**
  * Abuse protection for asking for Sign-in Links: limits per email address and
- * per IP, and global caps per hour and per day. Protects email cost and sender
- * reputation (spec: Abuse protection). In memory only.
+ * per IP, and caps per hour and per day for everyone. Protects email cost and
+ * sender reputation (spec: Abuse protection).
+ *
+ * The limits per email and per IP are in memory only, so no email or IP
+ * address is ever stored. The two caps hold no personal data and are stored
+ * in the database, so a deploy doesn't reset them.
  *
  * A request is counted only if it passes every limit, so a refused request
  * doesn't use up the others. The answer depends only on counters, never on
  * whether a User exists.
  */
-export function limitSignInLinks(options: SignInLimitsOptions): MiddlewareHandler {
+export function limitSignInLinks(db: DatabaseSync, options: SignInLimitsOptions): MiddlewareHandler {
   const now = options.now ?? Date.now;
   const perEmail = new FixedWindowCounter(options.perEmailPerHour, HOUR);
   const perIp = new FixedWindowCounter(options.perIpPerHour, HOUR);
-  const perHour = new FixedWindowCounter(options.globalPerHour, HOUR);
-  const perDay = new FixedWindowCounter(options.globalPerDay, DAY);
+  createCapTable(db);
+  const perHour = new StoredCap(db, "hour", options.globalPerHour, HOUR);
+  const perDay = new StoredCap(db, "day", options.globalPerDay, DAY);
 
   return async (c, next) => {
     const email = await emailFrom(c.req.raw);
@@ -37,11 +48,11 @@ export function limitSignInLinks(options: SignInLimitsOptions): MiddlewareHandle
     if (email === undefined) return next();
 
     const t = now();
-    const checks: [FixedWindowCounter, string][] = [
-      [perEmail, email],
+    const checks: [WindowCounter, string][] = [
+      [perEmail, emailKey(email)],
       [perIp, ipKey(clientIp(c))],
-      [perHour, GLOBAL],
-      [perDay, GLOBAL],
+      [perHour, ""],
+      [perDay, ""],
     ];
     const retryAfter = Math.max(...checks.map(([counter, key]) => counter.retryAfter(key, t)));
     if (retryAfter > 0) return tooManyRequests(c, retryAfter);
@@ -49,6 +60,51 @@ export function limitSignInLinks(options: SignInLimitsOptions): MiddlewareHandle
     for (const [counter, key] of checks) counter.count(key, t);
     await next();
   };
+}
+
+function createCapTable(db: DatabaseSync) {
+  db.exec(`CREATE TABLE IF NOT EXISTS sign_in_link_cap (
+    name TEXT PRIMARY KEY,
+    start INTEGER NOT NULL,
+    count INTEGER NOT NULL
+  )`);
+}
+
+/** One counter for everyone, stored in the database. Ignores the key. */
+class StoredCap implements WindowCounter {
+  private readonly db: DatabaseSync;
+  private readonly name: string;
+  private readonly limit: number;
+  private readonly windowMs: number;
+
+  constructor(db: DatabaseSync, name: string, limit: number, windowMs: number) {
+    this.db = db;
+    this.name = name;
+    this.limit = limit;
+    this.windowMs = windowMs;
+  }
+
+  retryAfter(_key: string, t: number): number {
+    return secondsLeft(this.window(), this.limit, this.windowMs, t);
+  }
+
+  count(_key: string, t: number): void {
+    // A new window starts when the stored one is over.
+    this.db
+      .prepare(
+        `INSERT INTO sign_in_link_cap (name, start, count) VALUES (?, ?, 1)
+         ON CONFLICT (name) DO UPDATE SET
+           start = CASE WHEN ? - start >= ? THEN excluded.start ELSE start END,
+           count = CASE WHEN ? - start >= ? THEN 1 ELSE count + 1 END`,
+      )
+      .run(this.name, t, t, this.windowMs, t, this.windowMs);
+  }
+
+  private window(): Window | undefined {
+    return this.db.prepare("SELECT start, count FROM sign_in_link_cap WHERE name = ?").get(this.name) as
+      | Window
+      | undefined;
+  }
 }
 
 async function emailFrom(req: Request): Promise<string | undefined> {
@@ -62,6 +118,21 @@ async function emailFrom(req: Request): Promise<string | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Variants of one inbox count as one address: anything from "+" to "@" is
+ * dropped, and for Gmail also the dots. Only for counting, never for sending.
+ */
+export function emailKey(email: string): string {
+  const at = email.lastIndexOf("@");
+  let local = email.slice(0, at).split("+")[0]!;
+  let domain = email.slice(at + 1);
+  if (domain === "gmail.com" || domain === "googlemail.com") {
+    local = local.replaceAll(".", "");
+    domain = "gmail.com";
+  }
+  return `${local}@${domain}`;
 }
 
 /**

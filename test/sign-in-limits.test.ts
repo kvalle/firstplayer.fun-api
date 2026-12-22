@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ipKey, type SignInLimitsOptions } from "../src/sign-in-limits.ts";
+import { emailKey, ipKey, type SignInLimitsOptions } from "../src/sign-in-limits.ts";
 import { setup } from "./setup.ts";
 
 const ORIGIN = "https://test.firstplayer.fun";
@@ -113,6 +113,26 @@ describe("Sign-in Link limits", () => {
     expect(limited.headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
   });
 
+  it("count variants of one inbox as one address", async () => {
+    const { app } = await setupWith({ perEmailPerHour: 1 });
+    expect((await askForLink(app, "anna.b@gmail.com", "1.1.1.1")).status).toBe(200);
+    expect((await askForLink(app, "annab+x@googlemail.com", "2.2.2.2")).status).toBe(429);
+  });
+
+  it("keep the caps for everyone through a restart, but not the others", async () => {
+    const clock = { t: 0 };
+    const limits = { ...roomy, perEmailPerHour: 1, globalPerDay: 2, now: () => clock.t };
+    const first = await setup({ signInLimits: limits });
+    expect((await askForLink(first.app, "anna@example.com")).status).toBe(200);
+
+    // Same database, new process.
+    const second = await setup({ db: first.db, signInLimits: limits });
+    expect((await askForLink(second.app, "anna@example.com")).status).toBe(200);
+    expect((await askForLink(second.app, "bob@example.com")).status).toBe(429);
+    const stored = first.db.prepare("SELECT * FROM sign_in_link_cap").all();
+    expect(JSON.stringify(stored)).not.toMatch(/@|1\.1\.1\.1/);
+  });
+
   it("count IPv6 addresses per /64", async () => {
     const { app } = await setupWith({ perIpPerHour: 1 });
     expect((await askForLink(app, "a@example.com", "2001:db8:1:2::1")).status).toBe(200);
@@ -136,6 +156,18 @@ describe("Sign-in Link limits", () => {
     });
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
+  });
+});
+
+describe("emailKey", () => {
+  it.each([
+    ["anna@example.com", "anna@example.com"],
+    ["anna+games@example.com", "anna@example.com"],
+    ["a.n.na@example.com", "a.n.na@example.com"],
+    ["a.n.na+x@gmail.com", "anna@gmail.com"],
+    ["anna@googlemail.com", "anna@gmail.com"],
+  ])("%s -> %s", (email, key) => {
+    expect(emailKey(email)).toBe(key);
   });
 });
 

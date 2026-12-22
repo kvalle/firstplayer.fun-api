@@ -44,7 +44,7 @@ export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, au
   // passed on. Better Auth has many more (update-user, list-sessions, ...)
   // that would let Users store data we don't want or read session tokens.
   const toAuth = (c: Context) => auth.handler(c.req.raw);
-  app.post("/api/auth/sign-in/magic-link", limitSignInLinks(signInLimits), toAuth);
+  app.post("/api/auth/sign-in/magic-link", limitSignInLinks(db, signInLimits), toAuth);
   app.get("/api/auth/magic-link/verify", toAuth);
   app.get("/api/auth/get-session", async (c) => withoutSessionSecrets(await toAuth(c)));
   app.post("/api/auth/sign-out", toAuth);

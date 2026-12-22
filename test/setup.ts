@@ -9,7 +9,7 @@ export const ORIGINS = ["https://firstplayer.fun", "https://test.firstplayer.fun
 export async function setup(overrides: Partial<AppDeps> = {}) {
   const lines: Record<string, unknown>[] = [];
   const log = (line: Record<string, unknown>) => lines.push(line);
-  const db = new DatabaseSync(":memory:");
+  const db = overrides.db ?? new DatabaseSync(":memory:");
   const mailer = createFakeMailer(log);
   const auth = createAuth({
     db,
