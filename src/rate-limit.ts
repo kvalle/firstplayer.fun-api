@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { clientIp } from "./client-ip.ts";
 
 export type RateLimitOptions = {
@@ -57,7 +57,7 @@ export class FixedWindowCounter {
   }
 }
 
-export function tooManyRequests(c: Parameters<MiddlewareHandler>[0], retryAfter: number) {
+export function tooManyRequests(c: Context, retryAfter: number) {
   c.header("Retry-After", String(retryAfter));
   return c.json({ error: "too_many_requests" }, 429);
 }

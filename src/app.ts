@@ -5,7 +5,7 @@ import type { Auth } from "./auth.ts";
 import { isDatabaseReachable } from "./db.ts";
 import { rateLimitPerIp, type RateLimitOptions } from "./rate-limit.ts";
 import { requestLog, type Log } from "./request-log.ts";
-import { signInLimits, type SignInLimitsOptions } from "./sign-in-limits.ts";
+import { limitSignInLinks, type SignInLimitsOptions } from "./sign-in-limits.ts";
 
 export type AppDeps = {
   db: DatabaseSync;
@@ -16,14 +16,7 @@ export type AppDeps = {
   auth: Auth;
 };
 
-export function createApp({
-  db,
-  allowedOrigins,
-  rateLimit,
-  signInLimits: signInLimitOptions,
-  log,
-  auth,
-}: AppDeps) {
+export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, auth }: AppDeps) {
   const app = new Hono();
 
   app.use(requestLog(log));
@@ -51,7 +44,7 @@ export function createApp({
   // passed on. Better Auth has many more (update-user, list-sessions, ...)
   // that would let Users store data we don't want or read session tokens.
   const toAuth = (c: Context) => auth.handler(c.req.raw);
-  app.post("/api/auth/sign-in/magic-link", signInLimits(signInLimitOptions), toAuth);
+  app.post("/api/auth/sign-in/magic-link", limitSignInLinks(signInLimits), toAuth);
   app.get("/api/auth/magic-link/verify", toAuth);
   app.get("/api/auth/get-session", async (c) => withoutSessionSecrets(await toAuth(c)));
   app.post("/api/auth/sign-out", toAuth);

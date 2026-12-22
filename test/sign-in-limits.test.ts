@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SignInLimitsOptions } from "../src/sign-in-limits.ts";
+import { ipKey, type SignInLimitsOptions } from "../src/sign-in-limits.ts";
 import { setup } from "./setup.ts";
 
 const ORIGIN = "https://test.firstplayer.fun";
@@ -113,6 +113,20 @@ describe("Sign-in Link limits", () => {
     expect(limited.headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
   });
 
+  it("count IPv6 addresses per /64", async () => {
+    const { app } = await setupWith({ perIpPerHour: 1 });
+    expect((await askForLink(app, "a@example.com", "2001:db8:1:2::1")).status).toBe(200);
+    expect((await askForLink(app, "b@example.com", "2001:db8:1:2:ffff::9")).status).toBe(429);
+    expect((await askForLink(app, "c@example.com", "2001:db8:1:3::1")).status).toBe(200);
+  });
+
+  it("do not count requests without a valid email address", async () => {
+    const { app } = await setupWith({ globalPerHour: 1 });
+    expect((await askForLink(app, "x")).status).toBe(400);
+    expect((await askForLink(app, "x")).status).toBe(400);
+    expect((await askForLink(app, "anna@example.com")).status).toBe(200);
+  });
+
   it("let an invalid body through to Better Auth's own validation", async () => {
     const { app } = await setupWith({});
     const res = await app.request("/api/auth/sign-in/magic-link", {
@@ -122,5 +136,18 @@ describe("Sign-in Link limits", () => {
     });
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
+  });
+});
+
+describe("ipKey", () => {
+  it.each([
+    ["1.2.3.4", "1.2.3.4"],
+    ["::ffff:1.2.3.4", "1.2.3.4"],
+    ["2001:db8:1:2::1", "2001:db8:1:2::/64"],
+    ["2001:0DB8:0001:0002:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"],
+    ["2001:db8::1", "2001:db8:0:0::/64"],
+    ["::1", "0:0:0:0::/64"],
+  ])("%s -> %s", (ip, key) => {
+    expect(ipKey(ip)).toBe(key);
   });
 });
