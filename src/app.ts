@@ -1,6 +1,7 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import type { DatabaseSync } from "node:sqlite";
+import type { Auth } from "./auth.ts";
 import { isDatabaseReachable } from "./db.ts";
 import { rateLimitPerIp, type RateLimitOptions } from "./rate-limit.ts";
 import { requestLog, type Log } from "./request-log.ts";
@@ -10,9 +11,10 @@ export type AppDeps = {
   allowedOrigins: string[];
   rateLimit: RateLimitOptions;
   log: Log;
+  auth: Auth;
 };
 
-export function createApp({ db, allowedOrigins, rateLimit, log }: AppDeps) {
+export function createApp({ db, allowedOrigins, rateLimit, log, auth }: AppDeps) {
   const app = new Hono();
 
   app.use(requestLog(log));
@@ -36,6 +38,15 @@ export function createApp({ db, allowedOrigins, rateLimit, log }: AppDeps) {
     return c.json({ status: "ok" });
   });
 
+  // Sign-in, session and sign-out (Better Auth). Only the routes we use are
+  // passed on. Better Auth has many more (update-user, list-sessions, ...)
+  // that would let Users store data we don't want or read session tokens.
+  const toAuth = (c: Context) => auth.handler(c.req.raw);
+  app.post("/api/auth/sign-in/magic-link", toAuth);
+  app.get("/api/auth/magic-link/verify", toAuth);
+  app.get("/api/auth/get-session", async (c) => withoutSessionSecrets(await toAuth(c)));
+  app.post("/api/auth/sign-out", toAuth);
+
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 
   app.onError((err, c) => {
@@ -45,4 +56,22 @@ export function createApp({ db, allowedOrigins, rateLimit, log }: AppDeps) {
   });
 
   return app;
+}
+
+/**
+ * get-session returns the session token in the JSON body. The cookie is
+ * HttpOnly so scripts can't read the token, and the body must not hand it
+ * out either (an XSS on the website could otherwise steal the session).
+ */
+async function withoutSessionSecrets(res: Response): Promise<Response> {
+  if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return res;
+  const body = (await res.json()) as { session?: Record<string, unknown> } | null;
+  if (body?.session) {
+    delete body.session.token;
+    delete body.session.ipAddress;
+    delete body.session.userAgent;
+  }
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  return new Response(JSON.stringify(body), { status: res.status, headers });
 }

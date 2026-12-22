@@ -2,8 +2,10 @@ import { serve } from "@hono/node-server";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createApp } from "./app.ts";
+import { createAuth, migrateAuth } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db.ts";
+import { createMailer } from "./email.ts";
 import { jsonLog } from "./request-log.ts";
 
 const config = loadConfig();
@@ -11,11 +13,21 @@ const config = loadConfig();
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const db = openDatabase(config.databasePath);
 
+const auth = createAuth({
+  db,
+  config: config.auth,
+  allowedOrigins: config.allowedOrigins,
+  mailer: createMailer(config.email, jsonLog),
+  log: jsonLog,
+});
+await migrateAuth(auth);
+
 const app = createApp({
   db,
   allowedOrigins: config.allowedOrigins,
   rateLimit: { limit: config.rateLimitPerMinute, windowMs: 60_000 },
   log: jsonLog,
+  auth,
 });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
