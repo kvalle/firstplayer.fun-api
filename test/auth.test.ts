@@ -1,45 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setup } from "./setup.ts";
-
-type App = Awaited<ReturnType<typeof setup>>["app"];
-type Mailer = Awaited<ReturnType<typeof setup>>["mailer"];
+import { askForLink, lastLink, open, setup, signIn, type App } from "./setup.ts";
 
 const ORIGIN = "https://test.firstplayer.fun";
 
-function askForLink(app: App, email: string, callbackURL = `${ORIGIN}/`) {
-  return app.request("/api/auth/sign-in/magic-link", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: ORIGIN },
-    body: JSON.stringify({ email, callbackURL }),
-  });
-}
-
-function lastLink(mailer: Mailer): URL {
-  const text = mailer.sent.at(-1)?.text ?? "";
-  const match = text.match(/https:\/\/\S+/);
-  if (!match) throw new Error("no link in email");
-  return new URL(match[0]);
-}
-
-function open(app: App, link: URL) {
-  return app.request(link.pathname + link.search);
-}
-
 function sessionCookie(res: Response): string | undefined {
   return res.headers.getSetCookie().find((c) => c.includes("session_token="));
-}
-
-function cookieHeader(res: Response): string {
-  return res.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-}
-
-async function signIn(app: App, mailer: Mailer, email = "anna@example.com") {
-  await askForLink(app, email);
-  const res = await open(app, lastLink(mailer));
-  return cookieHeader(res);
 }
 
 function getSession(app: App, cookie: string) {

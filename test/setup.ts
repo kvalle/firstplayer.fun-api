@@ -36,22 +36,43 @@ export async function setup(overrides: Partial<AppDeps> = {}) {
   return { app, db, lines, mailer, sendLog };
 }
 
-type App = Awaited<ReturnType<typeof setup>>["app"];
-type Mailer = Awaited<ReturnType<typeof setup>>["mailer"];
+export type App = Awaited<ReturnType<typeof setup>>["app"];
+export type Mailer = Awaited<ReturnType<typeof setup>>["mailer"];
 
-/** Signs in through a Sign-in Link and returns the Cookie header to send. */
-export async function signIn(app: App, mailer: Mailer, email = "anna@example.com"): Promise<string> {
-  await app.request("/api/auth/sign-in/magic-link", {
+const SITE = "https://test.firstplayer.fun";
+
+/** Asks for a Sign-in Link, as the website does. */
+export function askForLink(app: App, email: string, callbackURL = `${SITE}/`) {
+  return app.request("/api/auth/sign-in/magic-link", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Origin: ORIGINS[0]! },
-    body: JSON.stringify({ email, callbackURL: `${ORIGINS[0]}/` }),
+    headers: { "Content-Type": "application/json", Origin: SITE },
+    body: JSON.stringify({ email, callbackURL }),
   });
-  const link = mailer.sent.at(-1)?.text.match(/https:\/\/\S+/)?.[0];
-  if (!link) throw new Error("no link in email");
-  const url = new URL(link);
-  const res = await app.request(url.pathname + url.search);
+}
+
+/** The Sign-in Link in the last email sent. */
+export function lastLink(mailer: Mailer): URL {
+  const text = mailer.sent.at(-1)?.text ?? "";
+  const match = text.match(/https:\/\/\S+/);
+  if (!match) throw new Error("no link in email");
+  return new URL(match[0]);
+}
+
+/** Opens a Sign-in Link. */
+export function open(app: App, link: URL) {
+  return app.request(link.pathname + link.search);
+}
+
+/** The cookies a response sets, as a Cookie header to send back. */
+export function cookieHeader(res: Response): string {
   return res.headers
     .getSetCookie()
     .map((c) => c.split(";")[0])
     .join("; ");
+}
+
+/** Signs in through a Sign-in Link and returns the Cookie header to send. */
+export async function signIn(app: App, mailer: Mailer, email = "anna@example.com"): Promise<string> {
+  await askForLink(app, email);
+  return cookieHeader(await open(app, lastLink(mailer)));
 }

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ORIGINS, setup, signIn } from "./setup.ts";
+import { ORIGINS, setup, signIn, type App } from "./setup.ts";
 
 const ORIGIN = ORIGINS[0]!;
 const RULE = "0b6f4c1e-2f53-4a7e-9a4b-1c2d3e4f5a6b";
 const OTHER_RULE = "9d8c7b6a-5f4e-4d3c-8b2a-1a0b9c8d7e6f";
-
-type App = Awaited<ReturnType<typeof setup>>["app"];
 
 function call(app: App, method: string, path: string, cookie?: string) {
   const headers: Record<string, string> = { Origin: ORIGIN };
