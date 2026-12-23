@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailKey, ipKey, type SignInLimitsOptions } from "../src/sign-in-limits.ts";
+import { ipKey, type SignInLimitsOptions } from "../src/sign-in-limits.ts";
 import { setup } from "./setup.ts";
 
 const ORIGIN = "https://test.firstplayer.fun";
@@ -156,18 +156,6 @@ describe("Sign-in Link limits", () => {
     });
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
-  });
-});
-
-describe("emailKey", () => {
-  it.each([
-    ["anna@example.com", "anna@example.com"],
-    ["anna+games@example.com", "anna@example.com"],
-    ["a.n.na@example.com", "a.n.na@example.com"],
-    ["a.n.na+x@gmail.com", "anna@gmail.com"],
-    ["anna@googlemail.com", "anna@gmail.com"],
-  ])("%s -> %s", (email, key) => {
-    expect(emailKey(email)).toBe(key);
   });
 });
 

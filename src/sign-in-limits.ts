@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import type { DatabaseSync } from "node:sqlite";
 import { clientIp } from "./client-ip.ts";
+import { emailKey } from "./email.ts";
 import {
   FixedWindowCounter,
   secondsLeft,
@@ -141,21 +142,6 @@ async function emailFrom(req: Request): Promise<string | undefined> {
   } catch {
     return undefined;
   }
-}
-
-/**
- * Variants of one inbox count as one address: anything from "+" to "@" is
- * dropped, and for Gmail also the dots. Only for counting, never for sending.
- */
-export function emailKey(email: string): string {
-  const at = email.lastIndexOf("@");
-  let local = email.slice(0, at).split("+")[0]!;
-  let domain = email.slice(at + 1);
-  if (domain === "gmail.com" || domain === "googlemail.com") {
-    local = local.replaceAll(".", "");
-    domain = "gmail.com";
-  }
-  return `${local}@${domain}`;
 }
 
 /**

@@ -7,6 +7,8 @@ export type Config = {
   rateLimitPerMinute: number;
   signInLimits: SignInLimitsOptions;
   email: EmailConfig;
+  /** Only these inboxes get email (the test API). Unset means everyone (prod). */
+  emailAllowlist?: string[];
   auth: AuthConfig;
 };
 
@@ -39,6 +41,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       globalPerDay: positiveInt(env.SIGN_IN_LIMIT_PER_DAY, 250, "SIGN_IN_LIMIT_PER_DAY"),
     },
     email: emailConfig(env),
+    emailAllowlist: emailAllowlist(env),
     auth: authConfig(env),
   };
 }
@@ -73,6 +76,17 @@ function emailConfig(env: NodeJS.ProcessEnv): EmailConfig {
     };
   }
   throw new Error(`EMAIL_PROVIDER must be "fake" or "scaleway", got "${provider}"`);
+}
+
+function emailAllowlist(env: NodeJS.ProcessEnv): string[] | undefined {
+  const list = env.EMAIL_ALLOWLIST?.split(",").map((e) => e.trim()).filter(Boolean);
+  // The test API sets EMAIL_ALLOWLIST_REQUIRED, so it can't send to anyone by mistake.
+  if (env.EMAIL_ALLOWLIST_REQUIRED === "true" && !list?.length) {
+    throw new Error("EMAIL_ALLOWLIST is required when EMAIL_ALLOWLIST_REQUIRED=true");
+  }
+  const invalid = list?.find((e) => !e.includes("@"));
+  if (invalid !== undefined) throw new Error("EMAIL_ALLOWLIST has an entry that is not an email address");
+  return list?.length ? list : undefined;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {

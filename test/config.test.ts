@@ -70,4 +70,25 @@ describe("loadConfig", () => {
     expect(config.auth.baseUrl).toBe("http://localhost:3000");
     expect(config.auth.secret.length).toBeGreaterThanOrEqual(32);
   });
+
+  it("has no email allowlist by default (prod)", () => {
+    expect(loadConfig(base).emailAllowlist).toBeUndefined();
+  });
+
+  it("reads a comma-separated email allowlist, ignoring empty entries", () => {
+    const config = loadConfig({ ...base, EMAIL_ALLOWLIST: " a@example.com, ,b@example.com,", EMAIL_ALLOWLIST_REQUIRED: "true" });
+    expect(config.emailAllowlist).toEqual(["a@example.com", "b@example.com"]);
+  });
+
+  it.each([undefined, "", " , ,"])("refuses to start when the allowlist is required but is %j", (list) => {
+    expect(() => loadConfig({ ...base, EMAIL_ALLOWLIST_REQUIRED: "true", EMAIL_ALLOWLIST: list })).toThrow(
+      /EMAIL_ALLOWLIST/,
+    );
+  });
+
+  it("rejects allowlist entries that are not email addresses", () => {
+    expect(() => loadConfig({ ...base, EMAIL_ALLOWLIST: "a@example.com,tester.example.com" })).toThrow(
+      /EMAIL_ALLOWLIST/,
+    );
+  });
 });
