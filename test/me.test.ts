@@ -1,3 +1,4 @@
+import type { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { askForLink, ORIGINS, setup, signIn, type App } from "./setup.ts";
 
@@ -13,8 +14,7 @@ function call(app: App, method: string, path: string, cookie?: string) {
 const deleteMe = (app: App, cookie?: string) => call(app, "DELETE", "/me", cookie);
 const session = async (app: App, cookie: string) =>
   (await call(app, "GET", "/api/auth/get-session", cookie)).json();
-const count = (db: { prepare: (s: string) => { get: (...a: string[]) => unknown } }, sql: string, ...args: string[]) =>
-  (db.prepare(sql).get(...args) as { n: number }).n;
+const count = (db: DatabaseSync, sql: string) => (db.prepare(sql).get() as { n: number }).n;
 
 describe("DELETE /me", () => {
   it("requires a session", async () => {
@@ -23,7 +23,7 @@ describe("DELETE /me", () => {
     expect(res.status).toBe(401);
   });
 
-  it("deletes the User, their sessions, sign-in tokens and Favorites", async () => {
+  it("deletes the User, their sessions, unused Sign-in Links and Favorites", async () => {
     const { app, db, mailer } = await setup();
     const cookie = await signIn(app, mailer, "anna@example.com");
     const other = await signIn(app, mailer, "anna@example.com");
