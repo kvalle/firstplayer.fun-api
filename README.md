@@ -77,6 +77,22 @@ ved oppstart. `user` har også `name` (alltid tom, uansett hva klienten sender),
 `emailVerified` og `updatedAt`, fordi Better Auth krever dem. Vi lagrer ikke
 IP-adresse eller user agent på sesjonen.
 
+## Favorites
+
+`src/favorites.ts`. Tabellen `favorite` har `user_id`, `rule_id` og
+`created_at`, unik per (user, rule), og slettes med brukeren
+(`ON DELETE CASCADE`). Rule-id-er er UUID-er fra `rules.json`; API-et
+sjekker bare formatet. Favorite Count telles alltid fra radene, ingen egen
+teller.
+
+- `GET /favorites` gir `{ ruleIds }` for innlogget bruker.
+- `PUT /favorites/:ruleId` og `DELETE /favorites/:ruleId` er idempotente og
+  svarer `{ ruleId, favorite, favoriteCount }`.
+- `GET /favorite-counts?ruleIds=a,b` (maks 100) gir `{ counts }`. Offentlig,
+  `Cache-Control: public, max-age=30`.
+
+Uten sesjon gir de tre første `401 { error: "unauthorized" }`.
+
 ## E-post
 
 `src/email.ts` skjuler leverandøren bak `Mailer.send()`. Scaleway brukes via
