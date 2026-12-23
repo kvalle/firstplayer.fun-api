@@ -10,7 +10,7 @@ describe("loadConfig", () => {
       port: 3000,
       databasePath: "./data/api.sqlite",
       allowedOrigins: ["https://firstplayer.fun", "https://test.firstplayer.fun"],
-      rateLimitPerMinute: 120,
+      rateLimitPerMinute: 300,
       signInLimits: { perEmailPerHour: 3, perIpPerHour: 10, globalPerHour: 100, globalPerDay: 250 },
       email: { provider: "fake", logLinks: false },
       auth: { baseUrl: "https://api.firstplayer.fun", secret: SECRET },

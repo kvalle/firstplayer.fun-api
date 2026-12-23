@@ -32,7 +32,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     allowedOrigins: env.ALLOWED_ORIGINS
       ? env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
       : DEFAULT_ORIGINS,
-    rateLimitPerMinute: positiveInt(env.RATE_LIMIT_PER_MINUTE, 120, "RATE_LIMIT_PER_MINUTE"),
+    rateLimitPerMinute: positiveInt(env.RATE_LIMIT_PER_MINUTE, 300, "RATE_LIMIT_PER_MINUTE"),
     // Well below Scaleway's quota of 10 000 emails a month.
     signInLimits: {
       perEmailPerHour: positiveInt(env.SIGN_IN_LIMIT_PER_EMAIL_PER_HOUR, 3, "SIGN_IN_LIMIT_PER_EMAIL_PER_HOUR"),
