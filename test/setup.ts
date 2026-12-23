@@ -33,7 +33,7 @@ export async function setup(overrides: Partial<AppDeps> = {}) {
     sendLog,
     ...overrides,
   });
-  return { app, db, lines, mailer, sendLog };
+  return { app, auth, db, lines, mailer, sendLog };
 }
 
 export type App = Awaited<ReturnType<typeof setup>>["app"];

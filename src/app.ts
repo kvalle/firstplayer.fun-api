@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Auth } from "./auth.ts";
 import { isDatabaseReachable } from "./db.ts";
 import { favoriteRoutes } from "./favorites.ts";
+import { meRoutes } from "./me.ts";
 import { rateLimitPerIp, type RateLimitOptions } from "./rate-limit.ts";
 import { requestLog, type Log } from "./request-log.ts";
 import type { SendLog } from "./email.ts";
@@ -64,6 +65,7 @@ export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, au
   app.post("/api/auth/sign-out", toAuth);
 
   app.route("/", favoriteRoutes(db, auth));
+  app.route("/", meRoutes(db, auth, allowedOrigins, log));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 
