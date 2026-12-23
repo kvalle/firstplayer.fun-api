@@ -80,6 +80,13 @@ describe("Favorites of the signed-in User", () => {
     expect(await res.json()).toEqual({ error: "unauthorized" });
   });
 
+  it("are never cached", async () => {
+    const { app, mailer } = await setup();
+    const cookie = await signIn(app, mailer);
+    expect((await mine(app, cookie)).headers.get("cache-control")).toBe("private, no-store");
+    expect((await put(app, RULE, cookie)).headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("refuses a rule id that is not a UUID", async () => {
     const { app, mailer } = await setup();
     const cookie = await signIn(app, mailer);

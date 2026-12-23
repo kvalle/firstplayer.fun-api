@@ -22,6 +22,8 @@ export function favoriteRoutes(db: DatabaseSync, auth: Auth) {
     if (!session) return c.json({ error: "unauthorized" }, 401);
     c.set("userId", session.user.id);
     await next();
+    // A User's own Favorites must never be cached.
+    c.header("Cache-Control", "private, no-store");
   };
 
   app.get("/favorites", requireUser, (c) => {
