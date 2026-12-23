@@ -35,7 +35,7 @@ Variabler satt i skallet vinner. Start nettsiden med `npm run dev` i
 | `PORT` | `3000` | |
 | `DATABASE_PATH` | `./data/api.sqlite` (`/data/api.sqlite` i Docker) | Mappa lages ved oppstart. |
 | `ALLOWED_ORIGINS` | `https://firstplayer.fun,https://test.firstplayer.fun` | CORS, kommaseparert. `dev.env` setter `http://localhost:5173` lokalt. |
-| `RATE_LIMIT_PER_MINUTE` | `120` | Per IP, i minnet (ADR 0002). |
+| `RATE_LIMIT_PER_MINUTE` | `300` | Per IP, i minnet (ADR 0002). |
 | `SIGN_IN_LIMIT_PER_EMAIL_PER_HOUR` | `3` | Sign-in Links per e-postadresse per time. |
 | `SIGN_IN_LIMIT_PER_IP_PER_HOUR` | `10` | Sign-in Links per IP per time. |
 | `SIGN_IN_LIMIT_PER_HOUR` | `100` | Sign-in Links totalt per time. |
