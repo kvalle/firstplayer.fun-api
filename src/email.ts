@@ -146,11 +146,11 @@ export function recordSends<M extends Mailer>(mailer: M, log: SendLog): M {
  * send is not counted.
  */
 export function allowOnly<M extends Mailer>(mailer: M, allowlist: string[], log: Log): M {
-  const allowed = new Set(allowlist.map(normalizedKey));
+  const allowed = new Set(allowlist.map(emailKey));
   return {
     ...mailer,
     async send(message) {
-      if (!allowed.has(normalizedKey(message.to))) {
+      if (!allowed.has(emailKey(message.to))) {
         log({ msg: "email refused (not on allowlist)" });
         return;
       }
@@ -159,16 +159,13 @@ export function allowOnly<M extends Mailer>(mailer: M, allowlist: string[], log:
   };
 }
 
-function normalizedKey(email: string): string {
-  return emailKey(email.trim().toLowerCase());
-}
-
 /**
  * Variants of one inbox count as one address: anything from "+" to "@" is
- * dropped, and for Gmail also the dots. Expects a trimmed, lowercased
- * address. Used to compare inboxes, never as the address to send to.
+ * dropped, case and surrounding spaces are ignored, and for Gmail also the
+ * dots. Used to compare inboxes, never as the address to send to.
  */
-export function emailKey(email: string): string {
+export function emailKey(address: string): string {
+  const email = address.trim().toLowerCase();
   const at = email.lastIndexOf("@");
   let local = email.slice(0, at).split("+")[0]!;
   let domain = email.slice(at + 1);

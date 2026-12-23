@@ -85,4 +85,10 @@ describe("loadConfig", () => {
       /EMAIL_ALLOWLIST/,
     );
   });
+
+  it("rejects allowlist entries that are not email addresses", () => {
+    expect(() => loadConfig({ ...base, EMAIL_ALLOWLIST: "a@example.com,tester.example.com" })).toThrow(
+      /EMAIL_ALLOWLIST/,
+    );
+  });
 });

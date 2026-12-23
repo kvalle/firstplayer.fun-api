@@ -142,6 +142,7 @@ describe("emailKey", () => {
     ["a.n.na@example.com", "a.n.na@example.com"],
     ["a.n.na+x@gmail.com", "anna@gmail.com"],
     ["anna@googlemail.com", "anna@gmail.com"],
+    [" Anna+X@Example.com ", "anna@example.com"],
   ])("%s -> %s", (email, key) => {
     expect(emailKey(email)).toBe(key);
   });

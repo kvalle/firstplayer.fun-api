@@ -84,6 +84,8 @@ function emailAllowlist(env: NodeJS.ProcessEnv): string[] | undefined {
   if (env.EMAIL_ALLOWLIST_REQUIRED === "true" && !list?.length) {
     throw new Error("EMAIL_ALLOWLIST is required when EMAIL_ALLOWLIST_REQUIRED=true");
   }
+  const invalid = list?.find((e) => !e.includes("@"));
+  if (invalid !== undefined) throw new Error("EMAIL_ALLOWLIST has an entry that is not an email address");
   return list?.length ? list : undefined;
 }
 
