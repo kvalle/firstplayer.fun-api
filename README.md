@@ -21,13 +21,20 @@ npm run typecheck
 npm run dev    # http://localhost:3000/health
 ```
 
+`npm run dev` henter lokale standardverdier fra `dev.env`: API-et på
+`http://localhost:3000`, CORS for nettsidens `npm run dev`
+(`http://localhost:5173`), `fake` e-post som logger lenkene, og høyere grenser for Sign-in Links.
+Variabler satt i skallet vinner. Start nettsiden med `npm run dev` i
+`firstplayer.fun-web`, og logg inn: Sign-in Link-en står i API-loggen
+(`"email sent (fake)"`, feltet `links`).
+
 ## Konfigurasjon
 
 | Variabel | Standard | |
 | --- | --- | --- |
 | `PORT` | `3000` | |
 | `DATABASE_PATH` | `./data/api.sqlite` (`/data/api.sqlite` i Docker) | Mappa lages ved oppstart. |
-| `ALLOWED_ORIGINS` | `https://firstplayer.fun,https://test.firstplayer.fun` | CORS, kommaseparert. Legg til `http://localhost:5173` lokalt. |
+| `ALLOWED_ORIGINS` | `https://firstplayer.fun,https://test.firstplayer.fun` | CORS, kommaseparert. `dev.env` setter `http://localhost:5173` lokalt. |
 | `RATE_LIMIT_PER_MINUTE` | `120` | Per IP, i minnet (ADR 0002). |
 | `SIGN_IN_LIMIT_PER_EMAIL_PER_HOUR` | `3` | Sign-in Links per e-postadresse per time. |
 | `SIGN_IN_LIMIT_PER_IP_PER_HOUR` | `10` | Sign-in Links per IP per time. |
@@ -36,7 +43,8 @@ npm run dev    # http://localhost:3000/health
 | `EMAIL_PROVIDER` | `fake` | `fake` (holder e-post i minnet, logger bare emnet) eller `scaleway`. |
 | `EMAIL_FROM` | | Kreves for `scaleway`. `no-reply@firstplayer.fun` i prod. |
 | `SCALEWAY_SECRET_KEY`, `SCALEWAY_PROJECT_ID` | | Kreves for `scaleway`. Nøkkelen kan bare sende (region fr-par). |
-| `API_BASE_URL` | `https://api.firstplayer.fun` | Innloggingslenkene peker hit. Sett `http://localhost:3000` lokalt. |
+| `FAKE_EMAIL_LOG_LINKS` | `false` | `true` logger lenkene i e-post fra `fake`, så Sign-in Links kan åpnes lokalt. Bare lokalt: lenkene inneholder tokens. |
+| `API_BASE_URL` | `https://api.firstplayer.fun` | Innloggingslenkene peker hit. `dev.env` setter `http://localhost:3000` lokalt. |
 | `AUTH_SECRET` | | Signerer sesjonscookies, minst 32 tegn. Kreves på https; lokalt (http) brukes en dev-verdi. |
 
 ## Innlogging

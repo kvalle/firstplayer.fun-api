@@ -22,20 +22,31 @@ export class EmailError extends Error {}
 export function createMailer(config: EmailConfig, log: Log): Mailer {
   switch (config.provider) {
     case "fake":
-      return createFakeMailer(log);
+      return createFakeMailer(log, { logLinks: config.logLinks });
     case "scaleway":
       return createScalewayMailer(config);
   }
 }
 
-/** Local and tests: keeps the messages in memory and logs only the subject. */
-export function createFakeMailer(log: Log = () => {}): Mailer & { sent: EmailMessage[] } {
+/**
+ * Local and tests: keeps the messages in memory and logs the subject.
+ * With `logLinks` it also logs the links, so a Sign-in Link can be opened
+ * locally. Off by default, since the links hold sign-in tokens. Never logs
+ * the text, which may contain the recipient's address.
+ */
+export function createFakeMailer(
+  log: Log = () => {},
+  { logLinks = false }: { logLinks?: boolean } = {},
+): Mailer & { sent: EmailMessage[] } {
   const sent: EmailMessage[] = [];
   return {
     sent,
     async send(message) {
       sent.push(message);
-      log({ msg: "email sent (fake)", subject: message.subject });
+      const line = { msg: "email sent (fake)", subject: message.subject };
+      if (!logLinks) return log(line);
+      const links = message.text.match(/https?:\/\/[^\s<>"]+/g) ?? [];
+      log({ ...line, links });
     },
   };
 }

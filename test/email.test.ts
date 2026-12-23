@@ -11,6 +11,31 @@ describe("fake mailer", () => {
     expect(mailer.sent).toEqual([message]);
     expect(JSON.stringify(lines)).not.toContain("player@example.com");
   });
+
+  it("does not log links by default, since they hold tokens", async () => {
+    const lines: Record<string, unknown>[] = [];
+    const mailer = createFakeMailer((l) => lines.push(l));
+    await mailer.send({ ...message, text: "Open http://localhost:3000/verify?token=abc" });
+    expect(JSON.stringify(lines)).not.toContain("token=abc");
+  });
+
+  it("logs the links with logLinks, so sign-in can be tested locally", async () => {
+    const lines: Record<string, unknown>[] = [];
+    const mailer = createFakeMailer((l) => lines.push(l), { logLinks: true });
+    await mailer.send({
+      to: "player@example.com",
+      subject: "Sign in",
+      text: "Hi player@example.com, open http://localhost:3000/api/auth/magic-link/verify?token=abc&callbackURL=x to sign in.",
+    });
+    expect(lines).toEqual([
+      {
+        msg: "email sent (fake)",
+        subject: "Sign in",
+        links: ["http://localhost:3000/api/auth/magic-link/verify?token=abc&callbackURL=x"],
+      },
+    ]);
+    expect(JSON.stringify(lines)).not.toContain("player@example.com");
+  });
 });
 
 describe("Scaleway mailer", () => {
