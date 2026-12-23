@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createFakeMailer, createScalewayMailer, EmailError } from "../src/email.ts";
+import {
+  allowOnly,
+  createFakeMailer,
+  createScalewayMailer,
+  EmailError,
+  emailKey,
+  recordSends,
+  SendLog,
+  type Mailer,
+} from "../src/email.ts";
 
 const message = { to: "player@example.com", subject: "Hei", text: "Tekst" };
 
@@ -77,5 +86,63 @@ describe("Scaleway mailer", () => {
     expect(error).toBeInstanceOf(EmailError);
     expect((error as Error).message).toContain("400");
     expect((error as Error).message).not.toContain("player@example.com");
+  });
+});
+
+describe("allowOnly", () => {
+  const allowlist = ["Tester@Example.com", "qa.person@gmail.com"];
+
+  function setup() {
+    const lines: Record<string, unknown>[] = [];
+    const inner = createFakeMailer();
+    const mailer = allowOnly(inner, allowlist, (l) => lines.push(l));
+    return { inner, mailer, lines };
+  }
+
+  it.each(["tester@example.com", "TESTER@example.com", "tester+user2@example.com", " tester@example.com "])(
+    "sends to %s, which is on the list",
+    async (to) => {
+      const { inner, mailer, lines } = setup();
+      await mailer.send({ ...message, to });
+      expect(inner.sent).toHaveLength(1);
+      expect(lines).toEqual([]);
+    },
+  );
+
+  it("matches Gmail per inbox, ignoring dots", async () => {
+    const { inner, mailer } = setup();
+    await mailer.send({ ...message, to: "qaperson+x@gmail.com" });
+    expect(inner.sent).toHaveLength(1);
+  });
+
+  it.each(["other@example.com", "tester@example.org", "xtester@example.com"])(
+    "refuses %s without error, and logs without the address",
+    async (to) => {
+      const { inner, mailer, lines } = setup();
+      await expect(mailer.send({ ...message, to })).resolves.toBeUndefined();
+      expect(inner.sent).toEqual([]);
+      expect(lines).toEqual([{ msg: "email refused (not on allowlist)" }]);
+    },
+  );
+
+  it("does not count a refused send in the SendLog", async () => {
+    const sendLog = new SendLog();
+    const failing: Mailer = { send: () => Promise.reject(new Error("boom")) };
+    const mailer = allowOnly(recordSends(failing, sendLog), ["tester@example.com"], () => {});
+    await mailer.send({ ...message, to: "other@example.com" });
+    await mailer.send({ ...message, to: "other2@example.com" });
+    expect(sendLog.isFailing()).toBe(false);
+  });
+});
+
+describe("emailKey", () => {
+  it.each([
+    ["anna@example.com", "anna@example.com"],
+    ["anna+games@example.com", "anna@example.com"],
+    ["a.n.na@example.com", "a.n.na@example.com"],
+    ["a.n.na+x@gmail.com", "anna@gmail.com"],
+    ["anna@googlemail.com", "anna@gmail.com"],
+  ])("%s -> %s", (email, key) => {
+    expect(emailKey(email)).toBe(key);
   });
 });

@@ -5,7 +5,7 @@ import { createApp } from "./app.ts";
 import { createAuth, migrateAuth } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db.ts";
-import { createMailer, recordSends, SendLog } from "./email.ts";
+import { allowOnly, createMailer, recordSends, SendLog } from "./email.ts";
 import { jsonLog } from "./request-log.ts";
 
 const config = loadConfig();
@@ -14,11 +14,13 @@ mkdirSync(dirname(config.databasePath), { recursive: true });
 const db = openDatabase(config.databasePath);
 
 const sendLog = new SendLog();
+const mailer = recordSends(createMailer(config.email, jsonLog), sendLog);
 const auth = createAuth({
   db,
   config: config.auth,
   allowedOrigins: config.allowedOrigins,
-  mailer: recordSends(createMailer(config.email, jsonLog), sendLog),
+  // Outside recordSends, so a refused send isn't counted in email-sending.
+  mailer: config.emailAllowlist ? allowOnly(mailer, config.emailAllowlist, jsonLog) : mailer,
   log: jsonLog,
 });
 await migrateAuth(auth);

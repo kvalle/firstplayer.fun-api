@@ -44,6 +44,8 @@ Variabler satt i skallet vinner. Start nettsiden med `npm run dev` i
 | `EMAIL_FROM` | | Kreves for `scaleway`. `no-reply@firstplayer.fun` i prod. |
 | `SCALEWAY_SECRET_KEY`, `SCALEWAY_PROJECT_ID` | | Kreves for `scaleway`. Nøkkelen kan bare sende (region fr-par). |
 | `FAKE_EMAIL_LOG_LINKS` | `false` | `true` logger lenkene i e-post fra `fake`, så Sign-in Links kan åpnes lokalt. Bare lokalt: lenkene inneholder tokens. |
+| `EMAIL_ALLOWLIST` | | Kommaseparerte adresser. Er den satt, sendes e-post bare til disse innboksene (`+`-varianter og store/små bokstaver regnes som samme innboks). Andre blir ikke sendt, logges uten adresse, og svaret er det samme. Bare på test-API-et. |
+| `EMAIL_ALLOWLIST_REQUIRED` | | `true` gjør at API-et ikke starter uten `EMAIL_ALLOWLIST`. Satt på test-API-et. |
 | `API_BASE_URL` | `https://api.firstplayer.fun` | Innloggingslenkene peker hit. `dev.env` setter `http://localhost:3000` lokalt. |
 | `AUTH_SECRET` | | Signerer sesjonscookies, minst 32 tegn. Kreves på https; lokalt (http) brukes en dev-verdi. |
 

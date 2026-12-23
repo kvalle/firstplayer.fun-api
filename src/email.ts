@@ -137,3 +137,44 @@ export function recordSends<M extends Mailer>(mailer: M, log: SendLog): M {
     },
   };
 }
+
+/**
+ * Wraps a mailer so it only sends to inboxes on the allowlist (the test API).
+ * Matches per inbox with `emailKey`, so "+" and case variants are let through.
+ * A refused send is logged without the address and resolves as normal, so
+ * the sign-in answer stays the same. Wrap outside `recordSends`, so a refused
+ * send is not counted.
+ */
+export function allowOnly<M extends Mailer>(mailer: M, allowlist: string[], log: Log): M {
+  const allowed = new Set(allowlist.map(normalizedKey));
+  return {
+    ...mailer,
+    async send(message) {
+      if (!allowed.has(normalizedKey(message.to))) {
+        log({ msg: "email refused (not on allowlist)" });
+        return;
+      }
+      await mailer.send(message);
+    },
+  };
+}
+
+function normalizedKey(email: string): string {
+  return emailKey(email.trim().toLowerCase());
+}
+
+/**
+ * Variants of one inbox count as one address: anything from "+" to "@" is
+ * dropped, and for Gmail also the dots. Expects a trimmed, lowercased
+ * address. Used to compare inboxes, never as the address to send to.
+ */
+export function emailKey(email: string): string {
+  const at = email.lastIndexOf("@");
+  let local = email.slice(0, at).split("+")[0]!;
+  let domain = email.slice(at + 1);
+  if (domain === "gmail.com" || domain === "googlemail.com") {
+    local = local.replaceAll(".", "");
+    domain = "gmail.com";
+  }
+  return `${local}@${domain}`;
+}
