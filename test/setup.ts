@@ -35,3 +35,23 @@ export async function setup(overrides: Partial<AppDeps> = {}) {
   });
   return { app, db, lines, mailer, sendLog };
 }
+
+type App = Awaited<ReturnType<typeof setup>>["app"];
+type Mailer = Awaited<ReturnType<typeof setup>>["mailer"];
+
+/** Signs in through a Sign-in Link and returns the Cookie header to send. */
+export async function signIn(app: App, mailer: Mailer, email = "anna@example.com"): Promise<string> {
+  await app.request("/api/auth/sign-in/magic-link", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: ORIGINS[0]! },
+    body: JSON.stringify({ email, callbackURL: `${ORIGINS[0]}/` }),
+  });
+  const link = mailer.sent.at(-1)?.text.match(/https:\/\/\S+/)?.[0];
+  if (!link) throw new Error("no link in email");
+  const url = new URL(link);
+  const res = await app.request(url.pathname + url.search);
+  return res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+}

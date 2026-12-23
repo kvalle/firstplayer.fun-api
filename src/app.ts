@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import type { DatabaseSync } from "node:sqlite";
 import type { Auth } from "./auth.ts";
 import { isDatabaseReachable } from "./db.ts";
+import { favoriteRoutes } from "./favorites.ts";
 import { rateLimitPerIp, type RateLimitOptions } from "./rate-limit.ts";
 import { requestLog, type Log } from "./request-log.ts";
 import type { SendLog } from "./email.ts";
@@ -61,6 +62,8 @@ export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, au
   app.get("/api/auth/magic-link/verify", toAuth);
   app.get("/api/auth/get-session", async (c) => withoutSessionSecrets(await toAuth(c)));
   app.post("/api/auth/sign-out", toAuth);
+
+  app.route("/", favoriteRoutes(db, auth));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 
