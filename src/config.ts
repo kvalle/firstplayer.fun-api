@@ -18,7 +18,7 @@ export type AuthConfig = {
 };
 
 export type EmailConfig =
-  | { provider: "fake" }
+  | { provider: "fake"; logLinks: boolean }
   | { provider: "scaleway"; from: string; secretKey: string; projectId: string };
 
 const DEFAULT_ORIGINS = ["https://firstplayer.fun", "https://test.firstplayer.fun"];
@@ -60,7 +60,10 @@ function authConfig(env: NodeJS.ProcessEnv): AuthConfig {
 
 function emailConfig(env: NodeJS.ProcessEnv): EmailConfig {
   const provider = env.EMAIL_PROVIDER || "fake";
-  if (provider === "fake") return { provider };
+  if (provider === "fake") {
+    // Logs Sign-in Links (with tokens), so only for local use (dev.env).
+    return { provider, logLinks: env.FAKE_EMAIL_LOG_LINKS === "true" };
+  }
   if (provider === "scaleway") {
     return {
       provider,

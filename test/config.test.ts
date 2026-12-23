@@ -12,7 +12,7 @@ describe("loadConfig", () => {
       allowedOrigins: ["https://firstplayer.fun", "https://test.firstplayer.fun"],
       rateLimitPerMinute: 120,
       signInLimits: { perEmailPerHour: 3, perIpPerHour: 10, globalPerHour: 100, globalPerDay: 250 },
-      email: { provider: "fake" },
+      email: { provider: "fake", logLinks: false },
       auth: { baseUrl: "https://api.firstplayer.fun", secret: SECRET },
     });
   });
