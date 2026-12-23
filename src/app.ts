@@ -65,7 +65,7 @@ export function createApp({ db, allowedOrigins, rateLimit, signInLimits, log, au
   app.post("/api/auth/sign-out", toAuth);
 
   app.route("/", favoriteRoutes(db, auth));
-  app.route("/", meRoutes(db, auth));
+  app.route("/", meRoutes(db, auth, allowedOrigins, log));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 

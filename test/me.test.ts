@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { askForLink, ORIGINS, setup, signIn, type App } from "./setup.ts";
 
 const ORIGIN = ORIGINS[0]!;
@@ -41,6 +41,31 @@ describe("DELETE /me", () => {
     expect(count(db, "SELECT count(*) AS n FROM favorite")).toBe(0);
     expect(count(db, "SELECT count(*) AS n FROM verification")).toBe(0);
     expect(await session(app, other)).toBeNull();
+  });
+
+  it.each([
+    ["no Origin", undefined],
+    ["another Origin", "https://evil.example"],
+  ])("refuses requests with %s, and deletes nothing", async (_, origin) => {
+    const { app, db, mailer } = await setup();
+    const cookie = await signIn(app, mailer);
+    const headers: Record<string, string> = { Cookie: cookie };
+    if (origin) headers.Origin = origin;
+    const res = await app.request("/me", { method: "DELETE", headers });
+    expect(res.status).toBe(403);
+    expect(count(db, "SELECT count(*) AS n FROM user")).toBe(1);
+  });
+
+  it("still says the User is deleted if signing out fails afterwards", async () => {
+    const { app, auth, db, lines, mailer } = await setup();
+    const cookie = await signIn(app, mailer);
+    vi.spyOn(auth.api, "signOut").mockRejectedValue(new Error("boom"));
+
+    const res = await deleteMe(app, cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(count(db, "SELECT count(*) AS n FROM user")).toBe(0);
+    expect(lines).toContainEqual(expect.objectContaining({ level: "warn", msg: "sign-out after delete failed" }));
   });
 
   it("clears the session cookie", async () => {

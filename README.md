@@ -97,7 +97,9 @@ Uten sesjon gir de tre første `401 { error: "unauthorized" }`.
 
 `src/me.ts`. `DELETE /me` sletter innlogget bruker med en gang: sesjoner,
 ubrukte Sign-in Links, Favorites og selve brukeren, i én transaksjon. Svarer
-`{ deleted: true }` og tømmer sesjonscookien. Uten sesjon `401`. Logger man
+`{ deleted: true }` og tømmer sesjonscookien, også om utloggingen etterpå
+feiler (da logges en advarsel). Uten sesjon `401`. Origin må stå i
+`ALLOWED_ORIGINS`, ellers `403`, siden slettingen ikke kan angres. Logger man
 inn igjen med samme e-post, blir det en ny, tom bruker.
 
 ## E-post
